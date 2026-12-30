@@ -8,12 +8,14 @@ import React, {
   useCallback,
   useContext,
   useEffect,
+  useId,
   useRef,
   useState,
 } from "react";
 import { createPortal } from "react-dom";
 
 interface ModalContextType {
+  triggerId: string;
   open: boolean;
   setOpen: (open: boolean) => void;
   headerActions: ReactNode;
@@ -23,11 +25,12 @@ interface ModalContextType {
 const ModalContext = createContext<ModalContextType | undefined>(undefined);
 
 export const ModalProvider = ({ children }: { children: ReactNode }) => {
+  const triggerId = useId();
   const [open, setOpen] = useState(false);
   const [headerActions, setHeaderActions] = useState<ReactNode>(null);
 
   return (
-    <ModalContext.Provider value={{ open, setOpen, headerActions, setHeaderActions }}>
+    <ModalContext.Provider value={{ triggerId, open, setOpen, headerActions, setHeaderActions }}>
       {children}
     </ModalContext.Provider>
   );
@@ -52,9 +55,12 @@ export const ModalTrigger = ({
   children: ReactNode;
   className?: string;
 }) => {
-  const { setOpen } = useModal();
+  const { triggerId, setOpen } = useModal();
   return (
     <button
+      type="button"
+      id={triggerId}
+      aria-haspopup="dialog"
       className={cn(
         "px-4 py-2 rounded-md text-black dark:text-white text-center relative overflow-hidden",
         className
@@ -75,7 +81,7 @@ export const ModalBody = ({
   children: ReactNode;
   className?: string;
 }) => {
-  const { open, setOpen, headerActions } = useModal();
+  const { triggerId, open, setOpen, headerActions } = useModal();
   const modalRef = useRef<HTMLDivElement>(null);
   const previousActiveRef = useRef<HTMLElement | null>(null);
   const isMobile = useMediaQuery("(max-width: 767px)");
@@ -112,6 +118,7 @@ export const ModalBody = ({
   useEffect(() => {
     if (!open || !modalRef.current) return;
     const el = modalRef.current;
+    el.focus({ preventScroll: true });
     const handleKeyDown = (e: KeyboardEvent) => {
       if (e.key !== "Tab") return;
       const focusable = Array.from(el.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)).filter(
@@ -121,7 +128,7 @@ export const ModalBody = ({
       const first = focusable[0];
       const last = focusable[focusable.length - 1];
       if (e.shiftKey) {
-        if (document.activeElement === first) {
+        if (document.activeElement === first || document.activeElement === el) {
           e.preventDefault();
           last.focus();
         }
@@ -171,8 +178,12 @@ export const ModalBody = ({
 
           <motion.div
             ref={modalRef}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby={triggerId}
+            tabIndex={-1}
             className={cn(
-              "w-full flex flex-col bg-white dark:bg-neutral-950 border border-transparent dark:border-neutral-800 md:rounded-2xl relative z-[60] rounded-2xl",
+              "w-full flex flex-col bg-white dark:bg-neutral-950 border border-transparent dark:border-neutral-800 md:rounded-2xl relative z-[60] rounded-2xl outline-none",
               "h-[85vh] md:h-[75vh] md:max-w-[40%] min-h-0 overflow-hidden",
               className
             )}
