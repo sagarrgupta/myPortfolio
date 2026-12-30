@@ -20,6 +20,12 @@ const links: Link[] = [
     thumbnailLight: '/assets/nav-link-previews/project-light.png',
   },
   {
+    title: 'Hackathons',
+    href: '/#hackathons',
+    thumbnail: '/assets/nav-link-previews/hackathons.webp',
+    thumbnailLight: '/assets/nav-link-previews/hackathons.webp',
+  },
+  {
     title: 'Publications',
     href: '/#publications',
     thumbnail: '/assets/nav-link-previews/publication.png',

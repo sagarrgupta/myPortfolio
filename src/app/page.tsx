@@ -31,6 +31,7 @@ const ContactSection = dynamic(() => import("@/components/sections/contact"), {
   loading: () => <div className="min-h-screen" />,
 });
 
+import HackathonsSection from "@/components/sections/hackathons";
 import HeroSection from "@/components/sections/hero";
 
 function MainPage() {
@@ -48,6 +49,7 @@ function MainPage() {
         <Suspense fallback={<div className="min-h-screen" />}>
           <ProjectsSection />
         </Suspense>
+        <HackathonsSection />
         <Suspense fallback={<div className="min-h-screen" />}>
           <PublicationsSection />
         </Suspense>

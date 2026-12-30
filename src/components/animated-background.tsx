@@ -184,8 +184,9 @@ const AnimatedBackground = () => {
     // Section transitions (skills triggers when center of section reaches top = after more scroll, tiles more faded)
     createSectionTimeline("#skills", "skills", "hero",);
     createSectionTimeline("#projects", "projects", "skills", "top 55%");
+    createSectionTimeline("#hackathons", "hackathons", "projects", "top 55%");
     // Delay section change until we've scrolled further into publications (keyboard flips later)
-    createSectionTimeline("#publications", "publications", "projects", "top 35%");
+    createSectionTimeline("#publications", "publications", "hackathons", "top 35%");
     createSectionTimeline("#contact", "contact", "publications", "top 30%");
   }, [splineApp, isMobile, createSectionTimeline]);
 

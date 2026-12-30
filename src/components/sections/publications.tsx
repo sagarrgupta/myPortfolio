@@ -93,7 +93,7 @@ const PublicationsSection = React.memo(() => {
   return (
     <SectionWrapper
       id="publications"
-      className="flex flex-col items-center justify-center min-h-[100vh] pt-96 pb-20 z-10"
+      className="flex flex-col items-center justify-center pt-32 md:pt-48 pb-20 z-10"
     >
       <div className="w-full max-w-4xl px-4 md:px-8 mx-auto">
         <SectionHeader

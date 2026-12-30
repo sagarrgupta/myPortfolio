@@ -5,7 +5,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     const baseUrl = config.site;
 
     // All sections on the homepage
-    const sections = ["hero", "skills", "experience", "projects", "publications", "contact"];
+    const sections = ["hero", "skills", "experience", "projects", "hackathons", "publications", "contact"];
 
     return [
         {

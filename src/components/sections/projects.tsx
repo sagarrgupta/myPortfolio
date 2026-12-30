@@ -15,22 +15,20 @@ import { FloatingDock } from "../ui/floating-dock";
 
 import projects, { Project } from "@/data/projects";
 import { trackEvent } from "@/lib/analytics";
+import { ShowcaseGrid } from "./showcase-grid";
 import { SectionHeader } from "./section-header";
 import SectionWrapper from "../ui/section-wrapper";
 
 const ProjectsSection = () => {
   return (
-    <SectionWrapper id="projects" className="max-w-7xl mx-auto md:h-[130vh] relative overflow-visible pt-44 md:pt-64">
+    <SectionWrapper id="projects" className="max-w-7xl mx-auto relative overflow-visible pt-44 md:pt-64">
       <div className="relative z-10">
         <SectionHeader id="projects" title="Projects" className="px-4 md:px-6 mb-44 md:mb-64" compactShadow />
-        {/* Equal margin on all sides so tile-to-edge distance is same top/bottom/left/right */}
-        <div className="relative mx-4 md:mx-6 bg-white/10 dark:bg-black/20 backdrop-blur-md rounded-2xl border border-white/20 dark:border-white/10 shadow-xl overflow-hidden pointer-events-auto">
-          <div className="relative z-10 grid grid-cols-1 md:grid-cols-2 gap-4 md:gap-0 p-4 md:p-6">
-            {projects.map((project, index) => (
-              <ProjectCardModal key={project.id || project.title || index} project={project} />
-            ))}
-          </div>
-        </div>
+        <ShowcaseGrid>
+          {projects.map((project, index) => (
+            <ProjectCardModal key={project.id || project.title || index} project={project} />
+          ))}
+        </ShowcaseGrid>
       </div>
     </SectionWrapper>
   );
@@ -60,7 +58,7 @@ const ProjectCardModal = React.memo(({ project }: { project: Project }) => {
   return (
     <div className="w-full">
       <Modal>
-        <ModalTrigger className="bg-transparent flex justify-center group/modal-btn w-full">
+        <ModalTrigger className="bg-transparent flex justify-center group/modal-btn w-full p-0">
           <div
             className="relative w-full min-w-[100px] h-auto rounded-lg shadow-lg"
             style={{ aspectRatio: "3/2" }}
