@@ -1,284 +1,209 @@
 "use client";
-import React, {
-  useCallback,
-  useEffect,
-  useLayoutEffect,
-  useRef,
-  useState,
-} from "react";
+
+import { useLayoutEffect, useRef } from "react";
 import { gsap } from "gsap";
-import { cn } from "@/lib/utils";
-import { usePreloader } from "../preloader";
 import { useMediaQuery } from "@/hooks/use-media-query";
+import { usePreloader } from "../preloader";
 
-// Gsap Ticker — runs at native refresh rate for buttery-smooth animation
-function useTicker(callback: () => void, paused: boolean) {
-  const cbRef = useRef(callback);
-  cbRef.current = callback;
+const DIAMETER = 50;
+const HOVER_PADDING = 10;
+const MAX_STRETCH = 0.35;
+const STRETCH_WIDTH = 300;
+const MORPH_SECONDS = 0.25;
+const ease = gsap.parseEase("power2.out");
 
-  useEffect(() => {
-    if (paused) return;
-    const tick = () => cbRef.current();
-    gsap.ticker.add(tick);
-    return () => {
-      gsap.ticker.remove(tick);
-    };
-  }, [paused]);
-}
-
-const EMPTY = {} as Record<string, any>;
-function useInstance(value = {}) {
-  const ref = useRef(EMPTY);
-  if (ref.current === EMPTY) {
-    ref.current = typeof value === "function" ? value() : value;
-  }
-  return ref.current;
-}
-
-// Fast math helpers — avoid Math.pow overhead
-function getScale(diffX: number, diffY: number) {
-  const distance = Math.sqrt(diffX * diffX + diffY * diffY);
-  return Math.min(distance / 735, 0.35);
-}
-
-function getAngle(diffX: number, diffY: number) {
-  return (Math.atan2(diffY, diffX) * 180) / Math.PI;
-}
-
-/** Walk up from `el` to find nearest `.cursor-can-hover` ancestor. */
-function getCursorHoverElement(el: HTMLElement | null): HTMLElement | null {
-  let node: HTMLElement | null = el;
-  while (node) {
-    if (node.classList?.contains("cursor-can-hover")) return node;
-    node = node.parentElement;
-  }
-  return null;
-}
-
-const CURSOR_DIAMETER = 50;
-
-function ElasticCursor() {
+export default function ElasticCursor() {
   const { loadingPercent, isLoading } = usePreloader();
   const isMobile = useMediaQuery("(max-width: 768px)");
-
-  // DOM refs
   const jellyRef = useRef<HTMLDivElement>(null);
   const dotRef = useRef<HTMLDivElement>(null);
 
-  // ---- HOT-PATH FLAGS: refs instead of state to avoid React re-renders ----
-  const isHoveringRef = useRef(false);
-  const isHiddenRef = useRef(false);
-  const isCrispOverlayRef = useRef(false);
-  const hoveredRef = useRef(false);
-  const lastHoverEl = useRef<HTMLElement | null>(null);
-  const movedOnceRef = useRef(false);
-
-  const lastMouseRef = useRef({ x: 0, y: 0 });
-
-  // Mutable pos / vel objects — never trigger renders
-  const pos = useInstance(() => ({ x: 0, y: 0 }));
-  const vel = useInstance(() => ({ x: 0, y: 0 }));
-  const set = useInstance();
-
-  // One-shot state for "cursor has moved at least once" (gate for ticker start)
-  const [cursorMoved, setCursorMoved] = useState(false);
-
-  // GSAP quick-setters — set once, reused every frame
   useLayoutEffect(() => {
-    set.x = gsap.quickSetter(jellyRef.current, "x", "px");
-    set.y = gsap.quickSetter(jellyRef.current, "y", "px");
-    set.r = gsap.quickSetter(jellyRef.current, "rotate", "deg");
-    set.sx = gsap.quickSetter(jellyRef.current, "scaleX");
-    set.sy = gsap.quickSetter(jellyRef.current, "scaleY");
-    set.width = gsap.quickSetter(jellyRef.current, "width", "px");
-    set.height = gsap.quickSetter(jellyRef.current, "height", "px");
-    set.opacity = gsap.quickSetter(
-      [jellyRef.current, dotRef.current],
-      "opacity"
-    );
-  }, []);
+    if (isMobile || isLoading || !jellyRef.current || !dotRef.current) return;
+    return attachCursor(jellyRef.current, dotRef.current);
+  }, [isLoading, isMobile]);
 
-  // ---- RENDER LOOP (runs every frame via gsap.ticker) ----
-  const loop = useCallback(() => {
-    if (!set.width || !set.sx || !set.sy || !set.r) return;
-
-    // Update dot position directly — no React state involved
-    const dot = dotRef.current;
-    if (dot) {
-      dot.style.left = lastMouseRef.current.x + "px";
-      dot.style.top = lastMouseRef.current.y + "px";
-    }
-
-    // Apply crisp-overlay style change via direct DOM mutation (not React)
-    const jelly = jellyRef.current;
-    if (jelly) {
-      if (isCrispOverlayRef.current) {
-        jelly.style.background = "hsl(0 0% 100%)";
-        jelly.style.mixBlendMode = "difference";
-        jelly.style.border = "2px solid hsl(0 0% 100% / 0.9)";
-        jelly.style.backdropFilter = "none";
-      } else {
-        jelly.style.background = "";
-        jelly.style.mixBlendMode = "";
-        jelly.style.border = "";
-        jelly.style.backdropFilter = "invert(100%)";
-      }
-    }
-
-    // Elastic jelly blob transform
-    if (!isHoveringRef.current && !isLoading) {
-      const rotation = getAngle(vel.x, vel.y);
-      const scale = getScale(vel.x, vel.y);
-
-      set.x(pos.x);
-      set.y(pos.y);
-      set.width(50 + scale * 300);
-      set.r(rotation);
-      set.sx(1 + scale);
-      set.sy(1 - scale * 2);
-    } else {
-      set.r(0);
-    }
-
-    set.opacity?.(isHiddenRef.current ? 0 : 1);
-  }, [isLoading, pos, vel, set]);
-
-  // ---- MOUSE MOVE HANDLER (passive, zero React state on hot path) ----
-  useLayoutEffect(() => {
-    if (isMobile) return;
-
-    const setFromEvent = (e: MouseEvent) => {
-      const x = e.clientX;
-      const y = e.clientY;
-      lastMouseRef.current.x = x;
-      lastMouseRef.current.y = y;
-
-      if (!jellyRef.current) return;
-
-      // Gate: fire setCursorMoved(true) exactly once
-      if (!movedOnceRef.current) {
-        movedOnceRef.current = true;
-        setCursorMoved(true);
-      }
-
-      // Hover detection — only getBoundingClientRect when hover target changes
-      const el = e.target as HTMLElement;
-      const hoverEl = getCursorHoverElement(el);
-      isCrispOverlayRef.current = !!hoverEl?.closest("[data-cursor-crisp]");
-
-      if (hoverEl) {
-        const isNewHover = !hoveredRef.current || lastHoverEl.current !== hoverEl;
-        if (isNewHover) {
-          hoveredRef.current = true;
-          lastHoverEl.current = hoverEl;
-          isHoveringRef.current = true;
-          gsap.to(jellyRef.current, {
-            rotate: 0,
-            duration: 0,
-          });
-        }
-        // Always re-read rect — element may be mid-animation (e.g. menu opening)
-        const rect = hoverEl.getBoundingClientRect();
-        gsap.to(jellyRef.current, {
-          width: rect.width + 20,
-          height: rect.height + 20,
-          x: rect.left + rect.width / 2,
-          y: rect.top + rect.height / 2,
-          borderRadius: 10,
-          duration: isNewHover ? 0.25 : 0.15,
-          ease: "power2.out",
-          overwrite: true,
-        });
-      } else if (hoveredRef.current) {
-        hoveredRef.current = false;
-        lastHoverEl.current = null;
-        isHoveringRef.current = false;
-        gsap.to(jellyRef.current, {
-          borderRadius: 50,
-          width: CURSOR_DIAMETER,
-          height: CURSOR_DIAMETER,
-          duration: 0.25,
-          ease: "power2.out",
-        });
-      }
-
-      // Custom-cursor hide (e.g. over inputs)
-      const shouldHide = !!el.closest('[data-no-custom-cursor="true"]');
-      isHiddenRef.current = shouldHide;
-      document.body.style.cursor = shouldHide ? "auto" : "";
-
-      // Smooth position tween — velocity is derived inside onUpdate
-      gsap.to(pos, {
-        x,
-        y,
-        duration: 0.2,
-        ease: "power2.out",
-        overwrite: true,
-        onUpdate: () => {
-          vel.x = (x - pos.x) * 1.2;
-          vel.y = (y - pos.y) * 1.2;
-        },
-      });
-    };
-
-    if (!isLoading)
-      window.addEventListener("mousemove", setFromEvent, { passive: true });
-    return () => {
-      if (!isLoading) window.removeEventListener("mousemove", setFromEvent);
-      document.body.style.cursor = "";
-      // Kill any in-flight GSAP tween on the pos object
-      gsap.killTweensOf(pos);
-    };
-  }, [isLoading, isMobile, pos, vel]);
-
-  // Loading-bar width sync
-  useEffect(() => {
-    if (!jellyRef.current) return;
-    jellyRef.current.style.height = "2rem";
-    jellyRef.current.style.borderRadius = "1rem";
-    jellyRef.current.style.width = loadingPercent * 2 + "vw";
-  }, [loadingPercent]);
-
-  // Reset jelly to circle after loading finishes
-  useEffect(() => {
-    if (isLoading || !jellyRef.current) return;
-    const el = jellyRef.current;
-    el.style.width = CURSOR_DIAMETER + "px";
-    el.style.height = CURSOR_DIAMETER + "px";
-    el.style.borderRadius = "50px";
-  }, [isLoading]);
-
-  // Start ticker only after first move, not while loading, never on mobile
-  useTicker(loop, isLoading || !cursorMoved || isMobile);
   if (isMobile) return null;
 
   return (
     <>
       <div
         ref={jellyRef}
-        id={"jelly-id"}
-        className={cn(
-          `w-[${CURSOR_DIAMETER}px] h-[${CURSOR_DIAMETER}px] border-2 border-black dark:border-white`,
-          "jelly-blob fixed left-0 top-0 rounded-lg z-[999] pointer-events-none will-change-transform",
-          "translate-x-[-50%] translate-y-[-50%]"
-        )}
+        id="jelly-id"
+        aria-hidden
+        hidden={!isLoading}
+        className="jelly-blob fixed left-0 top-0 z-[10051] pointer-events-none will-change-transform border-2 border-black dark:border-white"
         style={{
-          zIndex: 10051,
           backdropFilter: "invert(100%)",
+          transform: "translate(-50%, -50%)",
+          width: isLoading ? loadingPercent * 2 + "vw" : DIAMETER,
+          height: isLoading ? "2rem" : DIAMETER,
+          borderRadius: isLoading ? "1rem" : DIAMETER,
         }}
-      ></div>
+      />
       <div
         ref={dotRef}
-        className="w-3 h-3 rounded-full fixed translate-x-[-50%] translate-y-[-50%] pointer-events-none transition-none duration-300"
-        style={{
-          left: 0,
-          top: 0,
-          backdropFilter: "invert(100%)",
-          zIndex: 10052,
-        }}
-      ></div>
+        aria-hidden
+        hidden
+        className="fixed left-0 top-0 z-[10052] pointer-events-none size-3 rounded-full"
+        style={{ backdropFilter: "invert(100%)" }}
+      />
     </>
   );
 }
 
-export default ElasticCursor;
+function attachCursor(jelly: HTMLDivElement, dot: HTMLDivElement) {
+  const pointer = { x: 0, y: 0 };
+  const pos = { x: 0, y: 0 };
+  const followX = gsap.quickTo(pos, "x", { duration: 0.2, ease });
+  const followY = gsap.quickTo(pos, "y", { duration: 0.2, ease });
+  const shape = { x: 0, y: 0, width: DIAMETER, height: DIAMETER, radius: DIAMETER };
+  let from = { ...shape };
+  let hovered: Element | null = null;
+  let preserveColor = false;
+  let started = -Infinity;
+  let active = false;
+  let ticking = false;
+  let needsHitTest = false;
+
+  function wake() {
+    if (ticking || !active) return;
+    ticking = true;
+    gsap.ticker.add(draw);
+  }
+
+  function sleep() {
+    if (!ticking) return;
+    ticking = false;
+    gsap.ticker.remove(draw);
+  }
+
+  function setTarget(element: Element | null) {
+    const hide = !element || !!element.closest('[data-no-custom-cursor="true"]');
+    if (hide !== jelly.hidden) jelly.hidden = dot.hidden = hide;
+    const next = hide ? null : element?.closest(".cursor-can-hover") ?? null;
+    const overPhoto = !!element?.closest("[data-cursor-preserve-color]");
+    if (next === hovered && overPhoto === preserveColor) return;
+
+    // Changing the filter over a photo must not restart the cursor animation.
+    if (next !== hovered) {
+      from = { ...shape };
+      started = gsap.ticker.time;
+      hovered = next;
+    }
+    preserveColor = overPhoto;
+    const crisp = hovered?.closest("[data-cursor-crisp]");
+    jelly.style.background = crisp ? "white" : "";
+    jelly.style.mixBlendMode = crisp ? "difference" : "";
+    jelly.style.borderColor = crisp ? "rgb(255 255 255 / 0.9)" : "";
+    jelly.style.backdropFilter = crisp || overPhoto ? "none" : "invert(100%)";
+    dot.style.backdropFilter = overPhoto ? "none" : "invert(100%)";
+    dot.style.background = overPhoto ? "white" : "";
+    dot.style.boxShadow = overPhoto ? "0 0 0 1px rgb(0 0 0 / 0.5)" : "";
+  }
+
+  function draw(time: number) {
+    if (needsHitTest || hovered?.isConnected === false) {
+      needsHitTest = false;
+      setTarget(document.elementFromPoint(pointer.x, pointer.y));
+    }
+    if (jelly.hidden) return sleep();
+
+    const progress = ease(Math.min(1, (time - started) / MORPH_SECONDS));
+    const rect = hovered?.getBoundingClientRect();
+    let angle = 0;
+    let stretch = 0;
+    if (rect) {
+      // Track moving controls without restarting the morph on every mouse event.
+      const x = rect.left + rect.width / 2;
+      const y = rect.top + rect.height / 2;
+      const width = rect.width + 2 * HOVER_PADDING;
+      const height = rect.height + 2 * HOVER_PADDING;
+      if (
+        progress === 1 && shape.radius === 10 &&
+        shape.x === x && shape.y === y &&
+        shape.width === width && shape.height === height
+      ) return;
+
+      shape.x = from.x + (x - from.x) * progress;
+      shape.y = from.y + (y - from.y) * progress;
+      shape.width = from.width + (width - from.width) * progress;
+      shape.height = from.height + (height - from.height) * progress;
+      shape.radius = from.radius + (10 - from.radius) * progress;
+    } else {
+      shape.x = from.x + (pos.x - from.x) * progress;
+      shape.y = from.y + (pos.y - from.y) * progress;
+      const dx = (pointer.x - pos.x) * 1.2;
+      const dy = (pointer.y - pos.y) * 1.2;
+      const speed = Math.min(Math.hypot(dx, dy) / 735, MAX_STRETCH);
+      shape.width = from.width + (DIAMETER + speed * STRETCH_WIDTH - from.width) * progress;
+      shape.height = from.height + (DIAMETER - from.height) * progress;
+      shape.radius = from.radius + (DIAMETER - from.radius) * progress;
+      // Let the outline contract before rotating it into the direction of travel.
+      if (shape.width <= DIAMETER + STRETCH_WIDTH * MAX_STRETCH && shape.height <= DIAMETER * 1.25) {
+        stretch = speed * progress;
+        angle = Math.atan2(dy, dx);
+      }
+      if (progress === 1 && speed < 0.000001) sleep();
+    }
+
+    jelly.style.width = shape.width + "px";
+    jelly.style.height = shape.height + "px";
+    jelly.style.borderRadius = shape.radius + "px";
+    jelly.style.transform = `translate3d(${shape.x}px,${shape.y}px,0) translate(-50%,-50%) rotate(${angle}rad) scale(${1 + stretch},${1 - stretch * 2})`;
+  }
+
+  function move(event: MouseEvent) {
+    pointer.x = event.clientX;
+    pointer.y = event.clientY;
+    if (!active) {
+      active = true;
+      shape.x = pos.x = pointer.x;
+      shape.y = pos.y = pointer.y;
+    }
+    setTarget(event.target instanceof Element ? event.target : null);
+    dot.style.transform = `translate3d(${pointer.x}px,${pointer.y}px,0) translate(-50%,-50%)`;
+    followX(pointer.x);
+    followY(pointer.y);
+    wake();
+  }
+
+  function refresh() {
+    needsHitTest = true;
+    wake();
+  }
+
+  function reset() {
+    active = false;
+    sleep();
+    followX.tween.pause();
+    followY.tween.pause();
+    setTarget(null);
+    shape.width = shape.height = shape.radius = DIAMETER;
+    started = -Infinity;
+  }
+
+  function leave(event: MouseEvent) {
+    if (!event.relatedTarget) reset();
+  }
+
+  window.addEventListener("mousemove", move, { passive: true });
+  window.addEventListener("mouseover", move, { passive: true });
+  window.addEventListener("mouseout", leave);
+  window.addEventListener("scroll", refresh, true);
+  window.addEventListener("resize", refresh);
+  window.addEventListener("blur", reset);
+  document.addEventListener("visibilitychange", reset);
+  return () => {
+    reset();
+    followX.tween.kill();
+    followY.tween.kill();
+    window.removeEventListener("mousemove", move);
+    window.removeEventListener("mouseover", move);
+    window.removeEventListener("mouseout", leave);
+    window.removeEventListener("scroll", refresh, true);
+    window.removeEventListener("resize", refresh);
+    window.removeEventListener("blur", reset);
+    document.removeEventListener("visibilitychange", reset);
+  };
+}

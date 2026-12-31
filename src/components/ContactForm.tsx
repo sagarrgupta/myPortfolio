@@ -85,7 +85,7 @@ const ContactForm = () => {
           <Label htmlFor="email">Email Address</Label>
           <Input
             id="email"
-            placeholder="you@example.com"
+            placeholder="your email"
             type="email"
             required
             value={email}

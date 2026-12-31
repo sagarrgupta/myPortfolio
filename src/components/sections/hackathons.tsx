@@ -123,9 +123,9 @@ export default function HackathonsSection() {
           href="https://lnkd.in/p/gyZMVf8F"
           target="_blank"
           rel="noopener noreferrer"
-          className="group cursor-can-hover flex flex-col items-start gap-3 rounded-lg border border-border bg-card bg-gradient-to-r from-purple-500/10 p-4 text-card-foreground shadow-sm transition-colors hover:border-purple-500/50 focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-5 sm:pr-6 md:col-span-2"
+          className="group flex flex-col items-start gap-3 rounded-lg border border-border bg-card bg-gradient-to-r from-purple-500/10 p-4 text-card-foreground shadow-sm transition-colors hover:border-purple-500/50 focus-visible:ring-2 focus-visible:ring-ring sm:flex-row sm:items-center sm:gap-5 sm:pr-6 md:col-span-2"
         >
-          <span className="relative aspect-[2.15] w-full shrink-0 overflow-hidden rounded-md sm:w-40 lg:w-56">
+          <span data-cursor-preserve-color className="relative aspect-[2.15] w-full shrink-0 overflow-hidden rounded-md sm:w-40 lg:w-56">
             <Image
               src="/assets/hackathons/sagar-sac-state.jpg"
               alt=""

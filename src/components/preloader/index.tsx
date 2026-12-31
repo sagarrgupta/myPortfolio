@@ -63,6 +63,7 @@ function Preloader({ children, disabled = false }: PreloaderProps) {
         // window.scrollTo(0, 0);
       },
     });
+    return () => { loadingTween.current?.kill(); };
   }, []);
 
   return (
